@@ -41,6 +41,17 @@ public class EngineTests
     [InlineData("Ddaay", "Đây")]
     [InlineData("tw", "tư")]
     [InlineData("w", "ư")]
+    [InlineData("chuaw", "chưa")]
+    [InlineData("chuawx", "chữa")]
+    [InlineData("chuaxw", "chữa")]
+    [InlineData("chuwax", "chữa")]
+    [InlineData("nuawx", "nữa")]
+    [InlineData("muaw", "mưa")]
+    [InlineData("thuawf", "thừa")]
+    [InlineData("Chuawx", "Chữa")]
+    [InlineData("quaw", "quă")]
+    [InlineData("quawng", "quăng")]
+    [InlineData("chuaww", "chuaw")]
     public void Telex_ComposesWords(string keys, string expected) => Assert.Equal(expected, Type(keys));
 
     [Theory]

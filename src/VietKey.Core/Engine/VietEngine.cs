@@ -270,6 +270,20 @@ public sealed class VietEngine
             }
         }
 
+        if (allowHorn && allowBreve && e - s >= 2 && e == _letters.Count)
+        {
+            // Telex: cụm "ua" không có phụ âm cuối → "ưa" (chuaw → chưa, chuawx → chữa, nuawx → nữa).
+            // "uă" không đứng cuối âm tiết; "qua" + w vẫn là "quă" vì "qu" là phụ âm đầu.
+            int i = e - 2;
+            if (Family(_letters[i].Ch) == 'u' && _letters[i + 1].Ch == 'a')
+            {
+                if (_letters[i].Ch == 'ư')
+                    return Revert(i, 'u', k, upper); // "chuaww" → "chuaw"
+                if (TrySetLetters(i, 'ư'))
+                    return true;
+            }
+        }
+
         for (int i = e - 1; i >= s; i--)
         {
             char c = _letters[i].Ch;
