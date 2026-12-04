@@ -47,6 +47,7 @@ public sealed class VietEngine
     private bool _literal; // từ này không còn được biến đổi (sau khi "gõ lại để huỷ" hoặc có chữ số)
     private readonly StringBuilder _raw = new(); // các phím đã gõ cho từ này
     private bool _rawValid = true;               // _raw còn khớp với từ (sau Backspace thì không)
+    private bool _restored;                      // từ đã bị trả lại phím gốc vì không phải tiếng Việt
 
     public InputMethod Method { get; set; } = InputMethod.Telex;
 
@@ -74,6 +75,7 @@ public sealed class VietEngine
         _literal = false;
         _raw.Clear();
         _rawValid = true;
+        _restored = false;
     }
 
     /// <summary>Chuỗi hiện tại của từ đang gõ, đã đặt dấu.</summary>
@@ -96,6 +98,8 @@ public sealed class VietEngine
         bool upper = char.IsUpper(typed);
         _raw.Append(typed);
 
+        if (TryDStrokeAnywhere(k, upper))
+            return;
         if (!_literal && TryTransform(k, upper))
             return;
         Append(k, upper);
@@ -111,6 +115,38 @@ public sealed class VietEngine
             _letters.Add(new Letter(char.ToLowerInvariant(c), char.IsUpper(c)));
         _tone = None;
         _literal = true;
+        _restored = true;
+    }
+
+    /// <summary>
+    /// Giống UniKey: "dd" ở giữa/cuối từ cũng thành "đ" (hdd → hđ, HDD → HĐ, HDDND → HĐND),
+    /// kể cả khi từ không phải âm tiết tiếng Việt. Gõ thêm phím đó lần nữa để huỷ (hddd → hdd).
+    /// </summary>
+    private bool TryDStrokeAnywhere(char k, bool upper)
+    {
+        char key = Method == InputMethod.Telex ? 'd' : '9';
+        if (k != key || _letters.Count < 2)
+            return false;
+        if (_literal && !_restored)
+            return false; // từ đã bị huỷ biến đổi bằng tay ("ddd" → "dd")
+
+        int last = _letters.Count - 1;
+        var l = _letters[last];
+        if (l.Ch == 'd')
+        {
+            _letters[last] = new Letter('đ', l.Upper);
+            _literal = true;   // từ viết tắt: không biến đổi/khôi phục thêm
+            _restored = true;
+            return true;
+        }
+        if (l.Ch == 'đ' && _restored)
+        {
+            SetLetter(last, 'd');
+            AppendLiteral(k, upper);
+            _restored = false;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Xoá chữ cái cuối cùng của từ.</summary>
@@ -128,6 +164,7 @@ public sealed class VietEngine
         if (!HasVowel())
             _tone = None;
         _literal = _letters.Exists(l => !char.IsLetter(l.Ch));
+        _restored = false;
     }
 
     // ------------------------------------------------------------------ biến đổi
