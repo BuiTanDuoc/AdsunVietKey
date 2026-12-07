@@ -103,6 +103,8 @@ public sealed class VietEngine
         if (!_literal && TryTransform(k, upper))
             return;
         Append(k, upper);
+        if (!_literal)
+            FixUoHorn();
 
         if (!_literal && SpellCheck && RestoreInvalidWords && _rawValid && !IsValidWord())
             RestoreRawKeys();
@@ -290,19 +292,43 @@ public sealed class VietEngine
 
         if (allowHorn)
         {
-            // cặp u + o → ươ
+            // cặp u + o:
+            //  - có chữ theo sau (phụ âm cuối hoặc i/u) → ươ: hương, người, rượu
+            //  - đứng cuối từ → uơ: thuở, huơ, khuơ (gõ thêm phụ âm cuối sẽ tự thành ươ, xem FixUoHorn)
             for (int i = s; i < e - 1; i++)
             {
                 if (Family(_letters[i].Ch) == 'u' && Family(_letters[i + 1].Ch) == 'o')
                 {
                     if (!FreeMarking && i + 1 != _letters.Count - 1)
                         return false;
+
+                    bool hasTail = i + 2 < _letters.Count;
+                    if (!hasTail && _letters[i].Ch != 'ư')
+                    {
+                        if (_letters[i + 1].Ch == 'ơ')
+                            return Revert(i + 1, 'o', k, upper); // "thuoww" → "thuow"
+                        return TrySetLetters(i + 1, 'ơ');
+                    }
+
                     if (_letters[i].Ch == 'ư' && _letters[i + 1].Ch == 'ơ')
                     {
                         SetLetter(i, 'u');
                         return Revert(i + 1, 'o', k, upper);
                     }
                     return TrySetLetters(i, 'ư', i + 1, 'ơ');
+                }
+            }
+
+            // cặp u + u → ưu (móc ở chữ u đầu): lưu, cứu, hưu, bưu
+            for (int i = s; i < e - 1; i++)
+            {
+                if (Family(_letters[i].Ch) == 'u' && _letters[i + 1].Ch == 'u')
+                {
+                    if (!FreeMarking && i + 1 != _letters.Count - 1)
+                        return false;
+                    if (_letters[i].Ch == 'ư')
+                        return Revert(i, 'u', k, upper); // "luuww" → "luuw"
+                    return TrySetLetters(i, 'ư');
                 }
             }
         }
@@ -351,6 +377,25 @@ public sealed class VietEngine
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// "uơ" (thuở, huơ) khi có thêm chữ theo sau thì phải là "ươ":
+    /// huơ + ng → hương, đuơ + c → đươc, ruơ + u → rươu.
+    /// </summary>
+    private void FixUoHorn()
+    {
+        var (s, e) = VowelCluster();
+        if (s < 0)
+            return;
+        for (int i = s; i < e - 1; i++)
+        {
+            if (_letters[i].Ch == 'u' && _letters[i + 1].Ch == 'ơ' && i + 2 < _letters.Count)
+            {
+                SetLetter(i, 'ư');
+                return;
+            }
+        }
     }
 
     /// <summary>d → đ (Telex "dd", VNI "d9"); chỉ áp dụng cho chữ đầu từ.</summary>
